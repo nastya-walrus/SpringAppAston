@@ -1,0 +1,35 @@
+spring:
+  application:
+    name: notification-service
+    kafka:
+      user-topic-name: "user-event-topic"
+
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: aston
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "org.springappaston.notificationservice.dto"
+        spring.json.value.default.type: org.springappaston.notificationservice.dto.UserEvent
+    listener:
+      ack-mode: record
+
+  mail:
+    properties:
+      mail:
+        smtp:
+          starttls:
+            enable: 'true'
+          auth: 'true'
+    host: ${SMTP_HOST}
+    username: ${SMTP_USER}
+    password: ${SMTP_PASS}
+    port: ${SMTP_PORT}
+
+    sender: 'no_reply@aston.ru'
+
+server:
+  port: '8000'
