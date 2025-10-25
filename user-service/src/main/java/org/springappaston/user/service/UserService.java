@@ -5,10 +5,9 @@ import org.springappaston.user.dto.UserDto;
 import org.springappaston.user.dto.UserEvent;
 import org.springappaston.user.entity.User;
 import org.springappaston.user.exception.NotFoundException;
+import org.springappaston.user.kafka.UserEventPublisher;
 import org.springappaston.user.mapper.UserMapper;
 import org.springappaston.user.repository.UserRepository;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,24 +17,21 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
-@Slf4j
 @Service
+@Slf4j
 public class UserService {
     public static final String NOT_FOUND_MESSAGE = "Пользователь с id %s не найден";
-    private final String topicName;
-    private final KafkaTemplate<String, Object> kafkaTemplate;
     private final UserRepository userRepository;
     private final UserMapper userMapper;
+    private final UserEventPublisher userEventPublisher;
 
     public UserService(
             UserRepository userRepository,
             UserMapper userMapper,
-            @Value("${spring.application.kafka.user-topic-name}") String topicName,
-            KafkaTemplate<String, Object> kafkaTemplate) {
+            UserEventPublisher userEventPublisher) {
         this.userRepository = userRepository;
         this.userMapper = userMapper;
-        this.topicName = topicName;
-        this.kafkaTemplate = kafkaTemplate;
+        this.userEventPublisher = userEventPublisher;
     }
 
     @Transactional
@@ -49,7 +45,7 @@ public class UserService {
         userRepository.save(user);
 
         UserDto dto = userMapper.toDto(user);
-        publishEvent(UserEvent.Type.CREATED, dto);
+        userEventPublisher.publishEvent(UserEvent.Type.CREATED, dto);
         log.info("Got request to create {}, created {}", userDto, dto);
         return dto;
     }
@@ -91,13 +87,7 @@ public class UserService {
     public void deleteUser(int id) {
         UserDto user = getUserById(id);
         userRepository.deleteById(id);
-        publishEvent(UserEvent.Type.DELETED, user);
+        userEventPublisher.publishEvent(UserEvent.Type.DELETED, user);
         log.info("Deleted user with id {}", id);
-    }
-
-    private void publishEvent(UserEvent.Type type, UserDto user) {
-        UserEvent event = new UserEvent(type, user);
-        kafkaTemplate.send(topicName, event);
-        log.info("Event published: {}", event);
     }
 }

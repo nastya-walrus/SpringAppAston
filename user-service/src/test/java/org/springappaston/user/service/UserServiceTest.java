@@ -8,9 +8,9 @@ import org.mockito.MockitoAnnotations;
 import org.springappaston.user.dto.UserDto;
 import org.springappaston.user.entity.User;
 import org.springappaston.user.exception.NotFoundException;
+import org.springappaston.user.kafka.UserEventPublisher;
 import org.springappaston.user.mapper.UserMapper;
 import org.springappaston.user.repository.UserRepository;
-import org.springframework.kafka.core.KafkaTemplate;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -25,16 +25,13 @@ import static org.mockito.Mockito.when;
 class UserServiceTest {
 
     @Mock
-    private KafkaTemplate<String, Object> kafkaTemplate;
-    @Mock
     private UserRepository userRepository;
-
     @Mock
     private UserMapper userMapper;
-
+    @Mock
+    private UserEventPublisher userEventPublisher;
     @InjectMocks
     private UserService userService;
-
     private User user;
     private UserDto userDto;
 
@@ -84,7 +81,6 @@ class UserServiceTest {
     @Test
     void getAllUsers_shouldReturnListOfDtos() {
         List<User> users = List.of(user);
-        List<UserDto> dtos = List.of(userDto);
 
         when(userRepository.findAll()).thenReturn(users);
         when(userMapper.toDto(user)).thenReturn(userDto);
