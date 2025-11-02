@@ -55,7 +55,7 @@ public class NotificationServiceApplicationTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
     static final KafkaContainer kafka = new KafkaContainer(
             DockerImageName.parse("confluentinc/cp-kafka:7.4.0")
-    );
+    ).withKraft();
 
     @BeforeAll
     static void startContainer() {

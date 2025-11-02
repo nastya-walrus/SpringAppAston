@@ -1,0 +1,25 @@
+spring:
+  config:
+    activate:
+      on-profile: config-server
+
+# URL of the configuration server (adjust host/port)
+config:
+  server:
+    url: http://localhost:8080
+    # comma separated property keys you want to load from config server
+    # use EXACT keys as Spring properties (dots), e.g. spring.datasource.url
+    keys: >
+      discovery.service.url,
+      spring.kafka.bootstrap-servers,
+      spring.kafka.user-topic-name,
+      spring.mail.host,
+      spring.mail.port,
+      spring.mail.username,
+      spring.mail.password,
+      spring.mail.sender
+
+# Optional: when config-server profile active you might want less logging locally
+logging:
+  level:
+    root: INFO
