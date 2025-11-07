@@ -10,15 +10,17 @@ services:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
       KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
-      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       KAFKA_NUM_PARTITIONS: 3
+    networks:
+      - aston-net
 
   postgres:
     image: postgres:16
@@ -31,14 +33,107 @@ services:
       POSTGRES_PASSWORD: postgre
     volumes:
       - pgdata:/var/lib/postgresql/data
+    networks:
+      - aston-net
 
   mailhog:
     image: mailhog/mailhog
     container_name: mailhog
     ports:
-      - "1025:1025"  # SMTP port
-      - "8025:8025"  # Web UI port
+      - "1025:1025"
+      - "8025:8025"
     restart: unless-stopped
+    networks:
+      - aston-net
+
+  configuration-service:
+    image: configuration-service:0.0.1-SNAPSHOT
+    container_name: configuration-service
+    environment:
+      - SERVER_PORT=8080
+      - discovery.service.port=8081
+      - discovery.service.url=http://discovery-service:8081/registry
+      - spring.datasource.password=postgre
+      - spring.datasource.url=jdbc:postgresql://postgres:5432/aston
+      - spring.datasource.username=postgres
+      - spring.kafka.bootstrap-servers=kafka:9092
+      - spring.kafka.user-topic-name=user-event-topic
+      - spring.mail.host=mailhog
+      - spring.mail.port=1025
+      - spring.mail.username=mail.login@some.org
+      - spring.mail.password=123
+      - spring.mail.sender=notificator@example.org
+    ports:
+      - "8080:8080"
+    networks:
+      - aston-net
+
+  discovery-service:
+    image: discovery-service:0.0.1-SNAPSHOT
+    container_name: discovery-service
+    environment:
+      - SERVER_PORT=8081
+      - spring.profiles.active=config-server
+      - CONFIG_SERVER_URL=http://configuration-service:8080
+    ports:
+      - "8081:8081"
+    networks:
+      - aston-net
+    depends_on:
+      - configuration-service
+
+  gateway-service:
+    image: gateway-service:0.0.1-SNAPSHOT
+    container_name: gateway-service
+    environment:
+      - SERVER_PORT=8090
+      - CONFIG_SERVER_URL=http://configuration-service:8080
+    depends_on:
+      - discovery-service
+      - configuration-service
+    ports:
+      - "8090:8090"
+    networks:
+      - aston-net
+
+  user-service:
+    image: user-service:0.0.1-SNAPSHOT
+    container_name: user-service
+    environment:
+      - SERVER_PORT=8082
+      - config.server.use-available-port=false
+      - CONFIG_SERVER_URL=http://configuration-service:8080
+      - spring.profiles.active=discovery-server,config-server
+    ports:
+      - "8082:8082"
+    depends_on:
+      - discovery-service
+      - configuration-service
+      - postgres
+      - kafka
+    networks:
+      - aston-net
+
+  notification-service:
+    image: notification-service:0.0.1-SNAPSHOT
+    container_name: notification-service
+    environment:
+      - SERVER_PORT=8083
+      - CONFIG_SERVER_URL=http://configuration-service:8080
+      - spring.profiles.active=discovery-server,config-server
+    ports:
+      - "8083:8083"
+    depends_on:
+      - discovery-service
+      - configuration-service
+      - mailhog
+      - kafka
+    networks:
+      - aston-net
 
 volumes:
   pgdata:
+
+networks:
+  aston-net:
+    driver: bridge

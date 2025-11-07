@@ -6,7 +6,7 @@ spring:
 # URL of the configuration server (adjust host/port)
 config:
   server:
-    url: http://localhost:8080
+    url: ${CONFIG_SERVER_URL}
     # comma separated property keys you want to load from config server
     # use EXACT keys as Spring properties (dots), e.g. spring.datasource.url
     keys: >
